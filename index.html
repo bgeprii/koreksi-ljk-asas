@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Koreksi LJK ASAS Otomatis</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --success: #16a34a;
+      --danger: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      text-align: center;
+      padding: 8px 0;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      color: var(--primary);
+    }
+
+    header p {
+      margin: 4px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .card-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      margin: 0 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: var(--success);
+      font-weight: 600;
+      display: none;
+    }
+
+    input[type="password"],
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 11px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      width: 100%;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-dark);
+    }
+
+    .btn-outline {
+      background: #eff6ff;
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+    }
+
+    .btn-outline:hover {
+      background: #dbeafe;
+    }
+
+    .btn-small {
+      width: auto;
+      padding: 10px 14px;
+      white-space: nowrap;
+    }
+
+    .preview-img {
+      width: 100%;
+      max-height: 180px;
+      object-fit: contain;
+      border-radius: 8px;
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      display: none;
+      background: #f1f5f9;
+    }
+
+    .hidden-input {
+      display: none;
+    }
+
+    /* Loading State */
+    .loader {
+      display: none;
+      text-align: center;
+      padding: 20px;
+      color: var(--primary);
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid #bfdbfe;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 10px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Result Card */
+    #resultCard {
+      display: none;
+      border-top: 4px solid var(--primary);
+    }
+
+    .student-info {
+      font-size: 0.9rem;
+      color: var(--muted);
+      padding-bottom: 10px;
+      border-bottom: 1px dashed var(--border);
+      margin-bottom: 12px;
+    }
+
+    .student-info strong {
+      color: var(--text);
+    }
+
+    .wrong-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .wrong-list li {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .all-correct {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      color: #166534;
+      padding: 12px;
+      border-radius: 8px;
+      text-align: center;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .score-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .score-detail {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .score-detail strong {
+      display: block;
+      font-size: 1rem;
+      color: var(--text);
+    }
+
+    .final-score {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .helper-text {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Koreksi LJK ASAS</h1>
+      <p>Upload kunci jawaban sekali, lalu foto/upload LJK siswa secara beruntun</p>
+    </header>
+
+    <!-- 0. API Key Setup -->
+    <div class="card" id="apiCard">
+      <div class="card-title">
+        <span>0. Pengaturan Gemini API Key</span>
+        <span class="badge" id="apiBadge">Tersimpan</span>
+      </div>
+      <div class="row">
+        <input type="password" id="apiKeyInput" placeholder="Tempel Gemini API Key di sini..." />
+        <button class="btn btn-primary btn-small" onclick="saveApiKey()">Simpan</button>
+      </div>
+      <div class="helper-text">
+        API Key disimpan otomatis di browser HP/Laptop Anda. Dapatkan gratis di <strong>aistudio.google.com</strong>.
+      </div>
+    </div>
+
+    <!-- 1. Upload Kunci Jawaban -->
+    <div class="card">
+      <div class="card-title">
+        <span>1. Kunci Jawaban (Referensi)</span>
+        <span class="badge" id="keyBadge">Siap Digunakan</span>
+      </div>
+      <div class="row">
+        <button class="btn btn-outline" onclick="document.getElementById('keyCamInput').click()">
+          📷 Foto Kunci
+        </button>
+        <button class="btn btn-outline" onclick="document.getElementById('keyFileInput').click()">
+          📁 Upload File
+        </button>
+      </div>
+      <input type="file" id="keyCamInput" class="hidden-input" accept="image/*" capture="environment" onchange="handleKeyUpload(event)" />
+      <input type="file" id="keyFileInput" class="hidden-input" accept="image/*" onchange="handleKeyUpload(event)" />
+      <img id="keyPreview" class="preview-img" alt="Preview Kunci Jawaban" />
+    </div>
+
+    <!-- 2. Input LJK Siswa -->
+    <div class="card">
+      <div class="card-title">
+        <span>2. Lembar Jawaban Siswa (LJK)</span>
+      </div>
+      <div class="row">
+        <button class="btn btn-primary" onclick="triggerLjkInput('ljkCamInput')">
+          📷 Foto LJK Siswa
+        </button>
+        <button class="btn btn-outline" onclick="triggerLjkInput('ljkFileInput')">
+          🖼️ Pilih Galeri
+        </button>
+      </div>
+      <div class="helper-text" style="text-align: center;">
+        Pastikan 4 sudut LJK terlihat jelas dan pencahayaan cukup terang.
+      </div>
+      <input type="file" id="ljkCamInput" class="hidden-input" accept="image/*" capture="environment" onchange="handleLjkUpload(event)" />
+      <input type="file" id="ljkFileInput" class="hidden-input" accept="image/*" onchange="handleLjkUpload(event)" />
+      <img id="ljkPreview" class="preview-img" alt="Preview LJK Siswa" />
+    </div>
+
+    <!-- Loading Indicator -->
+    <div class="card loader" id="loader">
+      <div class="spinner"></div>
+      Sedang mencocokkan LJK dengan kunci jawaban...
+    </div>
+
+    <!-- 3. Hasil Koreksi -->
+    <div class="card" id="resultCard">
+      <div class="card-title">
+        <span>Hasil Koreksi</span>
+      </div>
+
+      <div class="student-info">
+        Identitas Siswa: <strong id="studentName">-</strong>
+      </div>
+
+      <div id="wrongContainer"></div>
+
+      <div class="score-box">
+        <div class="score-detail">
+          Jawaban Benar
+          <strong id="correctCount">0 / 0</strong>
+        </div>
+        <div style="text-align: right;">
+          <span style="font-size: 0.75rem; color: var(--muted); display: block;">NILAI AKHIR</span>
+          <span class="final-score" id="finalScore">0</span>
+        </div>
+      </div>
+
+      <button class="btn btn-outline" style="margin-top: 14px;" onclick="resetStudentLjk()">
+        🔄 Koreksi LJK Berikutnya
+      </button>
+    </div>
+  </div>
+
+  <script>
+    let keyImageBase64 = null;
+    let keyMimeType = null;
+
+    // Muat API Key tersimpan saat halaman dibuka
+    window.addEventListener("DOMContentLoaded", () => {
+      const savedKey = localStorage.getItem("gemini_ljk_api_key");
+      if (savedKey) {
+        document.getElementById("apiKeyInput").value = savedKey;
+        document.getElementById("apiBadge").style.display = "inline-block";
+      }
+    });
+
+    function saveApiKey() {
+      const key = document.getElementById("apiKeyInput").value.trim();
+      if (!key) {
+        alert("Masukkan API Key terlebih dahulu.");
+        return;
+      }
+      localStorage.setItem("gemini_ljk_api_key", key);
+      document.getElementById("apiBadge").style.display = "inline-block";
+      alert("API Key berhasil disimpan di browser.");
+    }
+
+    // Kompres gambar di browser agar proses upload & baca AI super cepat
+    function compressImage(file, maxWidth = 1400, quality = 0.85) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            let width = img.width;
+            let height = img.height;
+
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+
+            const dataUrl = canvas.toDataURL("image/jpeg", quality);
+            const base64 = dataUrl.split(",")[1];
+            resolve({ dataUrl, base64, mimeType: "image/jpeg" });
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleKeyUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const compressed = await compressImage(file);
+      keyImageBase64 = compressed.base64;
+      keyMimeType = compressed.mimeType;
+
+      const preview = document.getElementById("keyPreview");
+      preview.src = compressed.dataUrl;
+      preview.style.display = "block";
+      document.getElementById("keyBadge").style.display = "inline-block";
+    }
+
+    function triggerLjkInput(inputId) {
+      const apiKey = localStorage.getItem("gemini_ljk_api_key") || document.getElementById("apiKeyInput").value.trim();
+      if (!apiKey) {
+        alert("Harap isi dan simpan Gemini API Key terlebih dahulu.");
+        return;
+      }
+      if (!keyImageBase64) {
+        alert("Harap upload atau foto Kunci Jawaban terlebih dahulu pada Bagian 1.");
+        return;
+      }
+      document.getElementById(inputId).click();
+    }
+
+    async function handleLjkUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const compressed = await compressImage(file);
+      const ljkPreview = document.getElementById("ljkPreview");
+      ljkPreview.src = compressed.dataUrl;
+      ljkPreview.style.display = "block";
+
+      await processLjkWithGemini(compressed.base64, compressed.mimeType);
+      event.target.value = ""; // reset input agar bisa pilih file lagi
+    }
+
+    async function processLjkWithGemini(ljkBase64, ljkMimeType) {
+      const apiKey = localStorage.getItem("gemini_ljk_api_key") || document.getElementById("apiKeyInput").value.trim();
+      const loader = document.getElementById("loader");
+      const resultCard = document.getElementById("resultCard");
+
+      loader.style.display = "block";
+      resultCard.style.display = "none";
+
+      const prompt = `
+Anda adalah mesin korektor LJK ujian ASAS yang sangat presisi.
+Gambar 1 adalah KUNCI JAWABAN resmi.
+Gambar 2 adalah LEMBAR JAWABAN SISWA (LJK).
+
+Tugas:
+1. Baca semua nomor soal dan kunci jawabannya dari Gambar 1.
+2. Deteksi Nama / Kelas / Nomor Peserta siswa dari Gambar 2 (jika ada).
+3. Baca jawaban yang diisi (dihitamkan/disilang) siswa pada Gambar 2 untuk setiap nomor soal. Jika kosong atau diisi ganda, tulis "Kosong/Ganda".
+4. Bandingkan jawaban siswa dengan kunci jawaban.
+5. Kembalikan hasil HANYA dalam format JSON murni tanpa teks tambahan atau markdown, dengan struktur persis seperti ini:
+{
+  "identitas": "Nama / Kelas / No Peserta (atau 'Tidak Terdeteksi')",
+  "total_soal": 40,
+  "jumlah_benar": 35,
+  "nilai_akhir": 87.5,
+  "daftar_salah": [
+    { "nomor": 3, "jawaban_siswa": "B", "kunci": "D" },
+    { "nomor": 12, "jawaban_siswa": "Kosong/Ganda", "kunci": "A" }
+  ]
+}
+Catatan:
+- Array "daftar_salah" HANYA berisi nomor soal yang salah. Jika benar semua, isi dengan array kosong [].
+- Hitung "nilai_akhir" = (jumlah_benar / total_soal) * 100, dibulatkan maksimal 2 angka di belakang koma.
+      `.trim();
+
+      try {
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: prompt },
+                    { inline_data: { mime_type: keyMimeType, data: keyImageBase64 } },
+                    { inline_data: { mime_type: ljkMimeType, data: ljkBase64 } }
+                  ]
+                }
+              ],
+              generationConfig: {
+                temperature: 0.1,
+                responseMimeType: "application/json"
+              }
+            })
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error?.message || "Gagal memproses gambar di Gemini API.");
+        }
+
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        const result = JSON.parse(rawText);
+
+        renderResult(result);
+      } catch (err) {
+        alert("Terjadi kesalahan: " + err.message);
+      } finally {
+        loader.style.display = "none";
+      }
+    }
+
+    function renderResult(result) {
+      document.getElementById("studentName").textContent = result.identitas || "Tidak Terdeteksi";
+      document.getElementById("correctCount").textContent = `${result.jumlah_benar} / ${result.total_soal}`;
+      document.getElementById("finalScore").textContent = result.nilai_akhir;
+
+      const wrongContainer = document.getElementById("wrongContainer");
+      wrongContainer.innerHTML = "";
+
+      if (!result.daftar_salah || result.daftar_salah.length === 0) {
+        wrongContainer.innerHTML = `<div class="all-correct">🎉 Semua jawaban benar!</div>`;
+      } else {
+        const ul = document.createElement("ul");
+        ul.className = "wrong-list";
+
+        result.daftar_salah.forEach((item) => {
+          const li = document.createElement("li");
+          li.innerHTML = `
+            <span><strong>No. ${item.nomor}</strong> : Siswa <strong>${item.jawaban_siswa}</strong></span>
+            <span>Kunci: <strong>${item.kunci}</strong></span>
+          `;
+          ul.appendChild(li);
+        });
+
+        wrongContainer.appendChild(ul);
+      }
+
+      const resultCard = document.getElementById("resultCard");
+      resultCard.style.display = "block";
+      resultCard.scrollIntoView({ behavior: "smooth" });
+    }
+
+    function resetStudentLjk() {
+      document.getElementById("ljkPreview").style.display = "none";
+      document.getElementById("ljkPreview").src = "";
+      document.getElementById("resultCard").style.display = "none";
+    }
+  </script>
+</body>
+</html>
