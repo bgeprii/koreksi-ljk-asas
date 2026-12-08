@@ -4,8 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Koreksi LJK ASAS Otomatis</title>
-  <!-- Pustaka ringan untuk membaca file Microsoft Word (.docx) langsung di browser -->
+  <!-- Pustaka membaca Word (.docx) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+  <!-- Pustaka membaca Excel (.xlsx / .xls) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <style>
     :root {
       --primary: #2563eb;
@@ -161,6 +163,7 @@
       font-weight: 600;
       align-items: center;
       gap: 8px;
+      word-break: break-word;
     }
 
     .hidden-input {
@@ -311,10 +314,12 @@
         </button>
       </div>
       <div class="helper-text">
-        Mendukung foto (JPG/PNG), PDF, maupun dokumen Word (.docx)
+        Bebas pilih file: Gambar (JPG/PNG), PDF, Word (.docx), atau Excel (.xlsx)
       </div>
+      <!-- Input kamera khusus foto -->
       <input type="file" id="keyCamInput" class="hidden-input" accept="image/*" capture="environment" onchange="handleKeyUpload(event)" />
-      <input type="file" id="keyFileInput" class="hidden-input" accept="image/*,.pdf,.doc,.docx,.txt,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onchange="handleKeyUpload(event)" />
+      <!-- Tanpa atribut accept agar Windows/HP menampilkan SEMUA jenis file -->
+      <input type="file" id="keyFileInput" class="hidden-input" onchange="handleKeyUpload(event)" />
       
       <img id="keyPreview" class="preview-img" alt="Preview Kunci Jawaban" />
       <div id="keyDocBox" class="doc-badge-box"></div>
@@ -377,12 +382,9 @@
   </div>
 
   <script>
-    // OPSIONAL: Jika sudah membuat Cloudflare Worker, tempel URL-nya di dalam tanda kutip di bawah.
-    // Jika diisi, kotak "0. Pengaturan Gemini API Key" otomatis disembunyikan untuk guru.
     const WORKER_URL = "";
 
-    // Variabel penyimpan data Kunci Jawaban (bisa berupa gambar, PDF base64, atau teks dari Word/TXT)
-    let keyReference = null; // { type: 'inline_data' | 'text', mimeType?: string, data?: string, text?: string }
+    let keyReference = null;
 
     window.addEventListener("DOMContentLoaded", () => {
       if (WORKER_URL && WORKER_URL.trim() !== "") {
@@ -457,13 +459,12 @@
       const docBox = document.getElementById("keyDocBox");
       const keyBadge = document.getElementById("keyBadge");
 
-      // Reset tampilan preview sebelumnya
       previewImg.style.display = "none";
       docBox.style.display = "none";
 
       try {
-        // 1. Jika File Gambar
-        if (file.type.startsWith("image/")) {
+        // 1. Gambar (JPG, PNG, WEBP, dll.)
+        if (file.type.startsWith("image/") || /\.(jpg|jpeg|png|webp|gif|bmp)$/i.test(fileName)) {
           const compressed = await compressImage(file);
           keyReference = {
             type: "inline_data",
@@ -473,7 +474,7 @@
           previewImg.src = compressed.dataUrl;
           previewImg.style.display = "block";
         }
-        // 2. Jika File PDF
+        // 2. PDF (.pdf)
         else if (file.type === "application/pdf" || fileName.endsWith(".pdf")) {
           const base64Pdf = await fileToBase64(file);
           keyReference = {
@@ -484,7 +485,7 @@
           docBox.innerHTML = `📄 File PDF Kunci Jawaban: <span>${file.name}</span>`;
           docBox.style.display = "flex";
         }
-        // 3. Jika File Microsoft Word (.docx)
+        // 3. Microsoft Word (.docx)
         else if (fileName.endsWith(".docx")) {
           const arrayBuffer = await file.arrayBuffer();
           const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
@@ -495,23 +496,32 @@
             type: "text",
             text: result.value.trim()
           };
-          docBox.innerHTML = `📝 File Word Kunci Jawaban: <span>${file.name}</span>`;
+          docBox.innerHTML = `📝 File Word Kunci Jawaban: <span>${file.name}</span>`; docBox.style.display = "flex"; } // 4. Microsoft Excel (.xlsx / .xls / .csv) else if (/\.(xlsx\vert{}xls\vert{}csv)$/i.test(fileName)) { const arrayBuffer = await file.arrayBuffer(); const workbook = XLSX.read(arrayBuffer, { type: "array" }); let allSheetsText = ""; workbook.SheetNames.forEach((sheetName) => { const sheet = workbook.Sheets[sheetName]; allSheetsText += `Sheet: ${sheetName}\n` + XLSX.utils.sheet_to_csv(sheet) + "\n\n";
+          });
+          if (!allSheetsText.trim()) {
+            throw new Error("File Excel kosong.");
+          }
+          keyReference = {
+            type: "text",
+            text: allSheetsText.trim()
+          };
+          docBox.innerHTML = `📊 File Excel Kunci Jawaban: <span>${file.name}</span>`;
           docBox.style.display = "flex";
         }
-        // 4. Jika File Word lama (.doc) -> beri arahan singkat
+        // 5. File Word lama (.doc)
         else if (fileName.endsWith(".doc")) {
-          alert("Format .doc lama belum didukung otomatis oleh browser. Silakan 'Save As' file Word Anda menjadi .docx atau .pdf terlebih dahulu.");
+          alert("Format .doc lama belum didukung browser. Silakan 'Save As' file Word Anda menjadi .docx atau .pdf terlebih dahulu.");
           event.target.value = "";
           return;
         }
-        // 5. Jika File Teks / CSV
+        // 6. File Teks lainnya (.txt, dll.)
         else {
           const textContent = await file.text();
           keyReference = {
             type: "text",
             text: textContent.trim()
           };
-          docBox.innerHTML = `📃 File Teks Kunci Jawaban: <span>${file.name}</span>`;
+          docBox.innerHTML = `📃 File Kunci Jawaban: <span>${file.name}</span>`;
           docBox.style.display = "flex";
         }
 
@@ -563,7 +573,7 @@
       const prompt = `
 Anda adalah mesin korektor LJK ujian ASAS yang sangat presisi.
 ${isTextKey
-  ? `Berikut adalah TEKS KUNCI JAWABAN resmi:\n"""\n${keyReference.text}\n"""\n\nDan gambar terlampir adalah LEMBAR JAWABAN SISWA (LJK).`
+  ? `Berikut adalah DATA KUNCI JAWABAN resmi:\n"""\n${keyReference.text}\n"""\n\nDan gambar terlampir adalah LEMBAR JAWABAN SISWA (LJK).`
   : `Lampiran pertama adalah KUNCI JAWABAN resmi (berupa gambar atau dokumen PDF).\nLampiran kedua adalah gambar LEMBAR JAWABAN SISWA (LJK).`
 }
 
@@ -588,7 +598,6 @@ Catatan:
 - Hitung "nilai_akhir" = (jumlah_benar / total_soal) * 100, dibulatkan maksimal 2 angka di belakang koma.
       `.trim();
 
-      // Susun payload parts sesuai jenis file kunci jawaban
       const requestParts = [{ text: prompt }];
       if (!isTextKey) {
         requestParts.push({
@@ -643,7 +652,7 @@ Catatan:
 
     function renderResult(result) {
       document.getElementById("studentName").textContent = result.identitas || "Tidak Terdeteksi";
-      document.getElementById("correctCount").textContent = `${result.jumlah_benar} / ${result.total_soal}`;
+      document.getElementById("correctCount").textContent = `${result.jumlah_benar} /${result.total_soal}`;
       document.getElementById("finalScore").textContent = result.nilai_akhir;
 
       const wrongContainer = document.getElementById("wrongContainer");
@@ -659,24 +668,4 @@ Catatan:
           const li = document.createElement("li");
           li.innerHTML = `
             <span><strong>No. ${item.nomor}</strong> : Siswa <strong>${item.jawaban_siswa}</strong></span>
-            <span>Kunci: <strong>${item.kunci}</strong></span>
-          `;
-          ul.appendChild(li);
-        });
-
-        wrongContainer.appendChild(ul);
-      }
-
-      const resultCard = document.getElementById("resultCard");
-      resultCard.style.display = "block";
-      resultCard.scrollIntoView({ behavior: "smooth" });
-    }
-
-    function resetStudentLjk() {
-      document.getElementById("ljkPreview").style.display = "none";
-      document.getElementById("ljkPreview").src = "";
-      document.getElementById("resultCard").style.display = "none";
-    }
-  </script>
-</body>
-</html>
+            <span>
