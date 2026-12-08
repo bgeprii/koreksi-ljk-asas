@@ -87,14 +87,6 @@
       display: none;
     }
 
-    input[type="password"] {
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 0.9rem;
-    }
-
     .row {
       display: flex;
       gap: 8px;
@@ -132,12 +124,6 @@
 
     .btn-outline:hover {
       background: #dbeafe;
-    }
-
-    .btn-small {
-      width: auto;
-      padding: 10px 14px;
-      white-space: nowrap;
     }
 
     .preview-img {
@@ -284,21 +270,6 @@
       <p>Upload kunci jawaban sekali, lalu foto/upload LJK siswa secara beruntun</p>
     </header>
 
-    <!-- 0. API Key Setup (Otomatis sembunyi jika WORKER_URL diisi) -->
-    <div class="card" id="apiCard">
-      <div class="card-title">
-        <span>0. Pengaturan Gemini API Key</span>
-        <span class="badge" id="apiBadge">Tersimpan</span>
-      </div>
-      <div class="row">
-        <input type="password" id="apiKeyInput" placeholder="Tempel Gemini API Key di sini..." />
-        <button class="btn btn-primary btn-small" onclick="saveApiKey()">Simpan</button>
-      </div>
-      <div class="helper-text" style="text-align: left;">
-        API Key disimpan otomatis di browser HP/Laptop Anda. Dapatkan gratis di <strong>aistudio.google.com</strong>.
-      </div>
-    </div>
-
     <!-- 1. Upload Kunci Jawaban -->
     <div class="card">
       <div class="card-title">
@@ -316,9 +287,7 @@
       <div class="helper-text">
         Bebas pilih file: Gambar (JPG/PNG), PDF, Word (.docx), atau Excel (.xlsx)
       </div>
-      <!-- Input kamera khusus foto -->
       <input type="file" id="keyCamInput" class="hidden-input" accept="image/*" capture="environment" onchange="handleKeyUpload(event)" />
-      <!-- Tanpa atribut accept agar Windows/HP menampilkan SEMUA jenis file -->
       <input type="file" id="keyFileInput" class="hidden-input" onchange="handleKeyUpload(event)" />
       
       <img id="keyPreview" class="preview-img" alt="Preview Kunci Jawaban" />
@@ -385,29 +354,6 @@
     const WORKER_URL = "https://koreksi-ljk-asas-v1.epriwahyudi-ee.workers.dev";
 
     let keyReference = null;
-
-    window.addEventListener("DOMContentLoaded", () => {
-      if (WORKER_URL && WORKER_URL.trim() !== "") {
-        document.getElementById("apiCard").style.display = "none";
-      } else {
-        const savedKey = localStorage.getItem("gemini_ljk_api_key");
-        if (savedKey) {
-          document.getElementById("apiKeyInput").value = savedKey;
-          document.getElementById("apiBadge").style.display = "inline-block";
-        }
-      }
-    });
-
-    function saveApiKey() {
-      const key = document.getElementById("apiKeyInput").value.trim();
-      if (!key) {
-        alert("Masukkan API Key terlebih dahulu.");
-        return;
-      }
-      localStorage.setItem("gemini_ljk_api_key", key);
-      document.getElementById("apiBadge").style.display = "inline-block";
-      alert("API Key berhasil disimpan di browser.");
-    }
 
     function compressImage(file, maxWidth = 1400, quality = 0.85) {
       return new Promise((resolve, reject) => {
@@ -496,7 +442,17 @@
             type: "text",
             text: result.value.trim()
           };
-          docBox.innerHTML = `📝 File Word Kunci Jawaban: <span>${file.name}</span>`; docBox.style.display = "flex"; } // 4. Microsoft Excel (.xlsx / .xls / .csv) else if (/\.(xlsx\vert{}xls\vert{}csv)$/i.test(fileName)) { const arrayBuffer = await file.arrayBuffer(); const workbook = XLSX.read(arrayBuffer, { type: "array" }); let allSheetsText = ""; workbook.SheetNames.forEach((sheetName) => { const sheet = workbook.Sheets[sheetName]; allSheetsText += `Sheet: ${sheetName}\n` + XLSX.utils.sheet_to_csv(sheet) + "\n\n";
+          docBox.innerHTML = `📝 File Word Kunci Jawaban: <span>${file.name}</span>`;
+          docBox.style.display = "flex";
+        }
+        // 4. Microsoft Excel (.xlsx / .xls / .csv)
+        else if (/\.(xlsx|xls|csv)$/i.test(fileName)) {
+          const arrayBuffer = await file.arrayBuffer();
+          const workbook = XLSX.read(arrayBuffer, { type: "array" });
+          let allSheetsText = "";
+          workbook.SheetNames.forEach((sheetName) => {
+            const sheet = workbook.Sheets[sheetName];
+            allSheetsText += `Sheet: ${sheetName}\n` + XLSX.utils.sheet_to_csv(sheet) + "\n\n";
           });
           if (!allSheetsText.trim()) {
             throw new Error("File Excel kosong.");
@@ -534,13 +490,6 @@
     }
 
     function triggerLjkInput(inputId) {
-      const useWorker = WORKER_URL && WORKER_URL.trim() !== "";
-      const apiKey = localStorage.getItem("gemini_ljk_api_key") || document.getElementById("apiKeyInput").value.trim();
-
-      if (!useWorker && !apiKey) {
-        alert("Harap isi dan simpan Gemini API Key terlebih dahulu.");
-        return;
-      }
       if (!keyReference) {
         alert("Harap upload atau foto Kunci Jawaban terlebih dahulu pada Bagian 1.");
         return;
@@ -614,14 +563,8 @@ Catatan:
         }
       });
 
-      const useWorker = WORKER_URL && WORKER_URL.trim() !== "";
-      const apiKey = localStorage.getItem("gemini_ljk_api_key") || document.getElementById("apiKeyInput").value.trim();
-      const endpoint = useWorker
-        ? WORKER_URL.trim()
-        : `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-
       try {
-        const response = await fetch(endpoint, {
+        const response = await fetch(WORKER_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -652,7 +595,7 @@ Catatan:
 
     function renderResult(result) {
       document.getElementById("studentName").textContent = result.identitas || "Tidak Terdeteksi";
-      document.getElementById("correctCount").textContent = `${result.jumlah_benar} /${result.total_soal}`;
+      document.getElementById("correctCount").textContent = `${result.jumlah_benar} / ${result.total_soal}`;
       document.getElementById("finalScore").textContent = result.nilai_akhir;
 
       const wrongContainer = document.getElementById("wrongContainer");
@@ -668,4 +611,24 @@ Catatan:
           const li = document.createElement("li");
           li.innerHTML = `
             <span><strong>No. ${item.nomor}</strong> : Siswa <strong>${item.jawaban_siswa}</strong></span>
-            <span>
+            <span>Kunci: <strong>${item.kunci}</strong></span>
+          `;
+          ul.appendChild(li);
+        });
+
+        wrongContainer.appendChild(ul);
+      }
+
+      const resultCard = document.getElementById("resultCard");
+      resultCard.style.display = "block";
+      resultCard.scrollIntoView({ behavior: "smooth" });
+    }
+
+    function resetStudentLjk() {
+      document.getElementById("ljkPreview").style.display = "none";
+      document.getElementById("ljkPreview").src = "";
+      document.getElementById("resultCard").style.display = "none";
+    }
+  </script>
+</body>
+</html>
