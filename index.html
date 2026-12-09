@@ -6,7 +6,7 @@
   <title>Koreksi LJK ASAS Otomatis</title>
   <!-- Pustaka membaca Word (.docx) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
-  <!-- Pustaka membaca Excel (.xlsx / .xls) -->
+  <!-- Pustaka membaca & membuat Excel (.xlsx / .xls) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <style>
     :root {
@@ -37,7 +37,7 @@
 
     .container {
       width: 100%;
-      max-width: 540px;
+      max-width: 680px;
       display: flex;
       flex-direction: column;
       gap: 16px;
@@ -126,6 +126,25 @@
       background: #dbeafe;
     }
 
+    .btn-success {
+      background: var(--success);
+      color: white;
+    }
+
+    .btn-success:hover {
+      background: #15803d;
+    }
+
+    .btn-danger-outline {
+      background: #fef2f2;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+
+    .btn-danger-outline:hover {
+      background: #fee2e2;
+    }
+
     .preview-img {
       width: 100%;
       max-height: 180px;
@@ -162,7 +181,7 @@
       padding: 20px;
       color: var(--primary);
       font-weight: 600;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
     }
 
     .spinner {
@@ -173,6 +192,22 @@
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
       margin: 0 auto 10px;
+    }
+
+    .progress-bar-wrap {
+      width: 100%;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 12px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.3s ease;
     }
 
     @keyframes spin {
@@ -261,13 +296,63 @@
       line-height: 1.4;
       text-align: center;
     }
+
+    /* Tabel Rekap Massal */
+    #recapCard {
+      display: none;
+      border-top: 4px solid var(--success);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 10px 0 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: #f1f5f9;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .score-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+      background: #eff6ff;
+      color: var(--primary);
+    }
+
+    .error-row td {
+      background: #fef2f2;
+      color: #991b1b;
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
       <h1>Koreksi LJK ASAS</h1>
-      <p>Upload kunci jawaban sekali, lalu foto/upload LJK siswa secara beruntun</p>
+      <p>Upload kunci jawaban sekali, lalu foto langsung atau pilih banyak LJK sekaligus</p>
     </header>
 
     <!-- 1. Upload Kunci Jawaban -->
@@ -300,31 +385,34 @@
         <span>2. Lembar Jawaban Siswa (LJK)</span>
       </div>
       <div class="row">
-        <button class="btn btn-primary" onclick="triggerLjkInput('ljkCamInput')">
-          📷 Foto LJK Siswa
+        <button class="btn btn-outline" id="btnCam" onclick="triggerLjkInput('ljkCamInput')">
+          📷 Foto 1 LJK
         </button>
-        <button class="btn btn-outline" onclick="triggerLjkInput('ljkFileInput')">
-          🖼️ Pilih Galeri
+        <button class="btn btn-primary" id="btnGallery" onclick="triggerLjkInput('ljkFileInput')">
+          🖼️ Pilih Banyak LJK (Galeri)
         </button>
       </div>
       <div class="helper-text">
-        Pastikan 4 sudut LJK terlihat jelas dan pencahayaan cukup terang.
+        Bisa pilih banyak foto LJK sekaligus dari galeri (1 kelas langsung diproses beruntun).
       </div>
       <input type="file" id="ljkCamInput" class="hidden-input" accept="image/*" capture="environment" onchange="handleLjkUpload(event)" />
-      <input type="file" id="ljkFileInput" class="hidden-input" accept="image/*" onchange="handleLjkUpload(event)" />
+      <input type="file" id="ljkFileInput" class="hidden-input" accept="image/*" multiple onchange="handleLjkUpload(event)" />
       <img id="ljkPreview" class="preview-img" alt="Preview LJK Siswa" />
     </div>
 
     <!-- Loading Indicator -->
     <div class="card loader" id="loader">
       <div class="spinner"></div>
-      Sedang mencocokkan LJK dengan kunci jawaban...
+      <div id="loaderText">Sedang mencocokkan LJK dengan kunci jawaban...</div>
+      <div class="progress-bar-wrap" id="progressWrap" style="display: none;">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
     </div>
 
-    <!-- 3. Hasil Koreksi -->
+    <!-- 3. Detail Hasil Koreksi Terakhir -->
     <div class="card" id="resultCard">
       <div class="card-title">
-        <span>Hasil Koreksi</span>
+        <span>Detail Koreksi Terakhir</span>
       </div>
 
       <div class="student-info">
@@ -343,10 +431,37 @@
           <span class="final-score" id="finalScore">0</span>
         </div>
       </div>
+    </div>
 
-      <button class="btn btn-outline" style="margin-top: 14px;" onclick="resetStudentLjk()">
-        🔄 Koreksi LJK Berikutnya
-      </button>
+    <!-- 4. Tabel Rekap Semua LJK yang Sudah Dikoreksi -->
+    <div class="card" id="recapCard">
+      <div class="card-title">
+        <span>📊 Rekap Nilai Siswa (<span id="totalRecapCount">0</span> LJK)</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Identitas Siswa</th>
+              <th>Benar</th>
+              <th>Nilai</th>
+              <th>Nomor Salah</th>
+            </tr>
+          </thead>
+          <tbody id="recapTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="row">
+        <button class="btn btn-success" onclick="exportRecapToExcel()">
+          📥 Download Excel (.xlsx)
+        </button>
+        <button class="btn btn-danger-outline" onclick="clearRecapData()">
+          🗑️ Reset Rekap
+        </button>
+      </div>
     </div>
   </div>
 
@@ -354,6 +469,7 @@
     const WORKER_URL = "https://koreksi-ljk-asas-v1.epriwahyudi-ee.workers.dev";
 
     let keyReference = null;
+    let recapList = [];
 
     function compressImage(file, maxWidth = 1400, quality = 0.85) {
       return new Promise((resolve, reject) => {
@@ -396,6 +512,10 @@
       });
     }
 
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
     async function handleKeyUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -409,7 +529,6 @@
       docBox.style.display = "none";
 
       try {
-        // 1. Gambar (JPG, PNG, WEBP, dll.)
         if (file.type.startsWith("image/") || /\.(jpg|jpeg|png|webp|gif|bmp)$/i.test(fileName)) {
           const compressed = await compressImage(file);
           keyReference = {
@@ -419,9 +538,7 @@
           };
           previewImg.src = compressed.dataUrl;
           previewImg.style.display = "block";
-        }
-        // 2. PDF (.pdf)
-        else if (file.type === "application/pdf" || fileName.endsWith(".pdf")) {
+        } else if (file.type === "application/pdf" || fileName.endsWith(".pdf")) {
           const base64Pdf = await fileToBase64(file);
           keyReference = {
             type: "inline_data",
@@ -430,9 +547,7 @@
           };
           docBox.innerHTML = `📄 File PDF Kunci Jawaban: <span>${file.name}</span>`;
           docBox.style.display = "flex";
-        }
-        // 3. Microsoft Word (.docx)
-        else if (fileName.endsWith(".docx")) {
+        } else if (fileName.endsWith(".docx")) {
           const arrayBuffer = await file.arrayBuffer();
           const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
           if (!result.value || result.value.trim() === "") {
@@ -444,9 +559,7 @@
           };
           docBox.innerHTML = `📝 File Word Kunci Jawaban: <span>${file.name}</span>`;
           docBox.style.display = "flex";
-        }
-        // 4. Microsoft Excel (.xlsx / .xls / .csv)
-        else if (/\.(xlsx|xls|csv)$/i.test(fileName)) {
+        } else if (/\.(xlsx|xls|csv)$/i.test(fileName)) {
           const arrayBuffer = await file.arrayBuffer();
           const workbook = XLSX.read(arrayBuffer, { type: "array" });
           let allSheetsText = "";
@@ -463,15 +576,11 @@
           };
           docBox.innerHTML = `📊 File Excel Kunci Jawaban: <span>${file.name}</span>`;
           docBox.style.display = "flex";
-        }
-        // 5. File Word lama (.doc)
-        else if (fileName.endsWith(".doc")) {
+        } else if (fileName.endsWith(".doc")) {
           alert("Format .doc lama belum didukung browser. Silakan 'Save As' file Word Anda menjadi .docx atau .pdf terlebih dahulu.");
           event.target.value = "";
           return;
-        }
-        // 6. File Teks lainnya (.txt, dll.)
-        else {
+        } else {
           const textContent = await file.text();
           keyReference = {
             type: "text",
@@ -498,25 +607,82 @@
     }
 
     async function handleLjkUpload(event) {
-      const file = event.target.files[0];
-      if (!file) return;
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
 
-      const compressed = await compressImage(file);
+      const loader = document.getElementById("loader");
+      const loaderText = document.getElementById("loaderText");
+      const progressWrap = document.getElementById("progressWrap");
+      const progressFill = document.getElementById("progressFill");
       const ljkPreview = document.getElementById("ljkPreview");
-      ljkPreview.src = compressed.dataUrl;
-      ljkPreview.style.display = "block";
+      const btnCam = document.getElementById("btnCam");
+      const btnGallery = document.getElementById("btnGallery");
 
-      await processLjkWithAI(compressed.base64, compressed.mimeType);
+      btnCam.disabled = true;
+      btnGallery.disabled = true;
+      loader.style.display = "block";
+      progressWrap.style.display = files.length > 1 ? "block" : "none";
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const currentNum = i + 1;
+        const totalNum = files.length;
+
+        if (totalNum > 1) {
+          loaderText.textContent = `Memproses LJK ke-${currentNum} dari ${totalNum} (${file.name})...`;
+          progressFill.style.width = `${Math.round((i / totalNum) * 100)}%`;
+        } else {
+          loaderText.textContent = "Sedang mencocokkan LJK dengan kunci jawaban...";
+        }
+
+        try {
+          const compressed = await compressImage(file);
+          ljkPreview.src = compressed.dataUrl;
+          ljkPreview.style.display = "block";
+
+          const result = await analyzeSingleLjk(compressed.base64, compressed.mimeType);
+          renderResult(result);
+          addToRecap(result, file.name, false);
+        } catch (err) {
+          if (totalNum === 1) {
+            alert("Terjadi kesalahan: " + err.message);
+          } else {
+            addToRecap(
+              {
+                identitas: `Gagal baca (${file.name})`,
+                jumlah_benar: 0,
+                total_soal: 0,
+                nilai_akhir: 0,
+                daftar_salah: [],
+                errorMsg: err.message
+              },
+              file.name,
+              true
+            );
+          }
+        }
+
+        // Jeda singkat antar permintaan agar aman dari batas kuota per menit API gratis
+        if (i < totalNum - 1) {
+          await sleep(1500);
+        }
+      }
+
+      if (files.length > 1) {
+        progressFill.style.width = "100%";
+      }
+
+      loader.style.display = "none";
+      btnCam.disabled = false;
+      btnGallery.disabled = false;
       event.target.value = "";
+
+      if (files.length > 1) {
+        document.getElementById("recapCard").scrollIntoView({ behavior: "smooth" });
+      }
     }
 
-    async function processLjkWithAI(ljkBase64, ljkMimeType) {
-      const loader = document.getElementById("loader");
-      const resultCard = document.getElementById("resultCard");
-
-      loader.style.display = "block";
-      resultCard.style.display = "none";
-
+    async function analyzeSingleLjk(ljkBase64, ljkMimeType) {
       const isTextKey = keyReference.type === "text";
 
       const prompt = `
@@ -563,34 +729,26 @@ Catatan:
         }
       });
 
-      try {
-        const response = await fetch(WORKER_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: requestParts }],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: "application/json"
-            }
-          })
-        });
+      const response = await fetch(WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: requestParts }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json"
+          }
+        })
+      });
 
-        const data = await response.json();
+      const data = await response.json();
 
-        if (!response.ok) {
-          throw new Error(data.error?.message || "Gagal memproses LJK.");
-        }
-
-        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        const result = JSON.parse(rawText);
-
-        renderResult(result);
-      } catch (err) {
-        alert("Terjadi kesalahan: " + err.message);
-      } finally {
-        loader.style.display = "none";
+      if (!response.ok) {
+        throw new Error(data.error?.message || "Gagal memproses LJK.");
       }
+
+      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      return JSON.parse(rawText);
     }
 
     function renderResult(result) {
@@ -621,13 +779,83 @@ Catatan:
 
       const resultCard = document.getElementById("resultCard");
       resultCard.style.display = "block";
-      resultCard.scrollIntoView({ behavior: "smooth" });
     }
 
-    function resetStudentLjk() {
+    function addToRecap(result, fileName, isError) {
+      const salahRingkas = isError
+        ? result.errorMsg
+        : !result.daftar_salah || result.daftar_salah.length === 0
+        ? "-"
+        : result.daftar_salah.map((s) => `${s.nomor}(${s.jawaban_siswa}→${s.kunci})`).join(", ");
+
+      recapList.push({
+        no: recapList.length + 1,
+        identitas: result.identitas || "Tidak Terdeteksi",
+        benar: `${result.jumlah_benar}/${result.total_soal}`,
+        nilai: result.nilai_akhir,
+        salah: salahRingkas,
+        file: fileName,
+        isError: isError
+      });
+
+      renderRecapTable();
+    }
+
+    function renderRecapTable() {
+      const recapCard = document.getElementById("recapCard");
+      const tbody = document.getElementById("recapTableBody");
+      const countSpan = document.getElementById("totalRecapCount");
+
+      if (recapList.length === 0) {
+        recapCard.style.display = "none";
+        return;
+      }
+
+      recapCard.style.display = "block";
+      countSpan.textContent = recapList.length;
+      tbody.innerHTML = "";
+
+      recapList.forEach((row, idx) => {
+        const tr = document.createElement("tr");
+        if (row.isError) tr.className = "error-row";
+
+        tr.innerHTML = `
+          <td>${idx + 1}</td>
+          <td><strong>${row.identitas}</strong></td>
+          <td>${row.benar}</td>
+          <td><span class="score-pill">${row.nilai}</span></td>
+          <td style="font-size: 0.78rem; color: var(--muted);">${row.salah}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function exportRecapToExcel() {
+      if (recapList.length === 0) return;
+
+      const excelRows = recapList.map((item, idx) => ({
+        "No": idx + 1,
+        "Identitas Siswa (Nama / Kelas / No)": item.identitas,
+        "Jawaban Benar": item.benar,
+        "Nilai Akhir": item.nilai,
+        "Rincian Salah": item.salah,
+        "Nama File Foto": item.file
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(excelRows);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Rekap Nilai LJK");
+
+      const dateStr = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(workbook, `Rekap_Koreksi_LJK_${dateStr}.xlsx`);
+    }
+
+    function clearRecapData() {
+      if (!confirm("Hapus semua daftar rekap nilai yang ada di tabel ini?")) return;
+      recapList = [];
       document.getElementById("ljkPreview").style.display = "none";
-      document.getElementById("ljkPreview").src = "";
       document.getElementById("resultCard").style.display = "none";
+      renderRecapTable();
     }
   </script>
 </body>
